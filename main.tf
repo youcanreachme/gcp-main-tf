@@ -2,11 +2,11 @@ terraform {
   required_providers {
     google = {
       source  = "hashicorp/google"
-      version = "~> 6.0"
+      version = ">= 4.50.0, < 6.0.0"
     }
   }
+  backend "azurerm" {}
 }
-
 provider "google" {
   project = var.project_id
   region  = var.region
