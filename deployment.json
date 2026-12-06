@@ -1,0 +1,101 @@
+{
+  "resources": [
+    {
+      "name": "vpc-lab-{{ env['deployment'] }}",
+      "type": "compute.v1.network",
+      "properties": {
+        "autoCreateSubnetworks": false
+      }
+    },
+    {
+      "name": "subnet-lab-{{ env['deployment'] }}",
+      "type": "compute.v1.subnetwork",
+      "properties": {
+        "ipCidrRange": "10.10.1.0/24",
+        "region": "{{ properties['region'] }}",
+        "network": "$(ref.vpc-lab-{{ env['deployment'] }}.selfLink)"
+      }
+    },
+    {
+      "name": "ip-lab-{{ env['deployment'] }}",
+      "type": "compute.v1.address",
+      "properties": {
+        "region": "{{ properties['region'] }}",
+        "addressType": "EXTERNAL",
+        "networkTier": "PREMIUM"
+      }
+    },
+    {
+      "name": "fw-allow-lab-{{ env['deployment'] }}",
+      "type": "compute.v1.firewall",
+      "properties": {
+        "network": "$(ref.vpc-lab-{{ env['deployment'] }}.selfLink)",
+        "sourceRanges": ["0.0.0.0/0"],
+        "targetTags": ["lab-public-vm"],
+        "allowed": [
+          {
+            "IPProtocol": "tcp",
+            "ports": ["22", "80", "443", "3389"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "vm-lab-{{ env['deployment'] }}",
+      "type": "compute.v1.instance",
+      "properties": {
+        "zone": "{{ properties['zone'] }}",
+        "machineType": "zones/{{ properties['zone'] }}/machineTypes/{{ properties['machine_type'] }}",
+        "tags": {
+          "items": ["lab-public-vm"]
+        },
+        "disks": [
+          {
+            "deviceName": "boot",
+            "type": "PERSISTENT",
+            "boot": true,
+            "autoDelete": true,
+            "initializeParams": {
+              "sourceImage": "projects/omega-healer-226510/global/images/rbi-workshop-image",
+              "diskType": "zones/{{ properties['zone'] }}/diskTypes/pd-ssd"
+            }
+          }
+        ],
+        "networkInterfaces": [
+          {
+            "subnetwork": "$(ref.subnet-lab-{{ env['deployment'] }}.selfLink)",
+            "accessConfigs": [
+              {
+                "name": "External NAT",
+                "type": "ONE_TO_ONE_NAT",
+                "natIP": "$(ref.ip-lab-{{ env['deployment'] }}.address)"
+              }
+            ]
+          }
+        ],
+        "metadata": {
+          "items": [
+            {
+              "key": "startup-script",
+              "value": "#!/bin/bash\nuseradd -m -s /bin/bash {{ properties['admin_username'] }} || true\necho \"{{ properties['admin_username'] }}:{{ properties['admin_password'] }}\" | chpasswd\nusermod -aG sudo {{ properties['admin_username'] }} || usermod -aG wheel {{ properties['admin_username'] }} || true\nsed -i 's/^#*PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config\nsed -i 's/PasswordAuthentication no/PasswordAuthentication yes/g' /etc/ssh/sshd_config.d/*.conf 2>/dev/null || true\nsystemctl restart sshd || systemctl restart ssh"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "vm_public_ip",
+      "value": "$(ref.ip-lab-{{ env['deployment'] }}.address)"
+    },
+    {
+      "name": "vm_username",
+      "value": "{{ properties['admin_username'] }}"
+    },
+    {
+      "name": "vm_password",
+      "value": "{{ properties['admin_password'] }}"
+    }
+  ]
+}
