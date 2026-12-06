@@ -1,0 +1,7 @@
+{
+  "project_id": "{ProjectId}",
+  "deployment_id": "{DeploymentId}",
+  "admin_password": "{Password}",
+  "region": "asia-northeast1",
+  "zone": "asia-northeast1-a"
+}
