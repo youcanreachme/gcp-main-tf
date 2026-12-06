@@ -5,7 +5,6 @@ terraform {
       version = ">= 4.50.0, < 6.0.0"
     }
   }
-  backend "azurerm" {}
 }
 provider "google" {
   project = var.project_id
