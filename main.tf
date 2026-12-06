@@ -13,9 +13,6 @@ provider "google" {
   zone    = var.zone
 }
 
-# ---------------------------------------------------------------------------
-# Variables (Injected dynamically by CloudLabs.ai during lab deployment)
-# ---------------------------------------------------------------------------
 variable "project_id" {
   description = "GCP Project ID assigned to the candidate by CloudLabs"
   type        = string
@@ -39,9 +36,9 @@ variable "deployment_id" {
 }
 
 variable "custom_image_self_link" {
-  description = "projects/omega-healer-226510/global/images/rbi-workshop-image"
+  description = "Full URI of custom GCP image"
   type        = string
-  # Example: "projects/my-shared-images-project/global/images/lab-ubuntu-custom-v1"
+  default     = "projects/omega-healer-226510/global/images/rbi-workshop-image"
 }
 
 variable "machine_type" {
@@ -62,32 +59,32 @@ variable "admin_password" {
   sensitive   = true
 }
 
-# ---------------------------------------------------------------------------
-# Networking: VPC, Subnet, Static External IP, and Firewall Rules
-# ---------------------------------------------------------------------------
+# Sanitize deployment_id to strictly match GCP naming rules (lowercase, digits, hyphens only)
+locals {
+  safe_id = substr(replace(lower(var.deployment_id), "/[^a-z0-9-]/", "-"), 0, 20)
+}
+
 resource "google_compute_network" "lab_vpc" {
-  name                    = "vpc-lab-${lower(var.deployment_id)}"
+  name                    = "vpc-lab-${local.safe_id}"
   auto_create_subnetworks = false
 }
 
 resource "google_compute_subnetwork" "lab_subnet" {
-  name          = "subnet-lab-${lower(var.deployment_id)}"
+  name          = "subnet-lab-${local.safe_id}"
   ip_cidr_range = "10.10.1.0/24"
   region        = var.region
   network       = google_compute_network.lab_vpc.id
 }
 
-# Reserve a static external IPv4 address so the IP persists across VM reboots
 resource "google_compute_address" "lab_static_ip" {
-  name         = "ip-lab-${lower(var.deployment_id)}"
+  name         = "ip-lab-${local.safe_id}"
   region       = var.region
   address_type = "EXTERNAL"
   network_tier = "PREMIUM"
 }
 
-# Allow SSH (22), RDP (3389), and Web (80, 443) traffic to tagged VMs
 resource "google_compute_firewall" "lab_firewall" {
-  name    = "fw-allow-lab-${lower(var.deployment_id)}"
+  name    = "fw-allow-lab-${local.safe_id}"
   network = google_compute_network.lab_vpc.name
 
   allow {
@@ -99,11 +96,8 @@ resource "google_compute_firewall" "lab_firewall" {
   target_tags   = ["lab-public-vm"]
 }
 
-# ---------------------------------------------------------------------------
-# Virtual Machine (Using Custom Image)
-# ---------------------------------------------------------------------------
 resource "google_compute_instance" "lab_vm" {
-  name         = "vm-lab-${lower(var.deployment_id)}"
+  name         = "vm-lab-${local.safe_id}"
   machine_type = var.machine_type
   zone         = var.zone
   tags         = ["lab-public-vm"]
@@ -111,7 +105,6 @@ resource "google_compute_instance" "lab_vm" {
   boot_disk {
     initialize_params {
       image = var.custom_image_self_link
-      size  = 50
       type  = "pd-ssd"
     }
   }
@@ -119,13 +112,11 @@ resource "google_compute_instance" "lab_vm" {
   network_interface {
     subnetwork = google_compute_subnetwork.lab_subnet.id
 
-    # Attaches the static public IP to make the VM publicly accessible
     access_config {
       nat_ip = google_compute_address.lab_static_ip.address
     }
   }
 
-  # Optional: Configure password-based SSH login on Linux startup for CloudLabs Guacamole/SSH access
   metadata_startup_script = <<-EOT
     #!/bin/bash
     useradd -m -s /bin/bash ${var.admin_username} || true
@@ -136,9 +127,6 @@ resource "google_compute_instance" "lab_vm" {
   EOT
 }
 
-# ---------------------------------------------------------------------------
-# Outputs (Displayed to the candidate in the CloudLabs Environment Details tab)
-# ---------------------------------------------------------------------------
 output "vm_public_ip" {
   description = "Public IP address of the candidate VM"
   value       = google_compute_address.lab_static_ip.address
