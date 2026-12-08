@@ -2,7 +2,7 @@
   "name": "rbi-workshop-deployment",
   "target": {
     "config": {
-      "content": "resources:\n- name: @deploymentName\n  type: compute.v1.instance\n  properties:\n    zone: us-central1-a\n    machineType: zones/us-central1-a/machineTypes/e2-standard-4\n    disks:\n    - deviceName: boot\n      type: PERSISTENT\n      boot: true\n      autoDelete: true\n      initializeParams:\n        sourceImage: projects/omega-healer-226510/global/images/rbi-workshop-image\n    networkInterfaces:\n    - network: global/networks/default\n      accessConfigs:\n      - name: External NAT\n        type: ONE_TO_ONE_NAT\n        networkTier: STANDARD\n"
+      "content": "resources:\n- name: rbi-workshop-vm\n  type: compute.v1.instance\n  properties:\n    zone: us-central1-a\n    machineType: zones/us-central1-a/machineTypes/e2-standard-4\n    disks:\n    - deviceName: boot\n      type: PERSISTENT\n      boot: true\n      autoDelete: true\n      initializeParams:\n        sourceImage: projects/omega-healer-226510/global/images/rbi-workshop-image\n    networkInterfaces:\n    - network: global/networks/default\n      accessConfigs:\n      - name: External NAT\n        type: ONE_TO_ONE_NAT\n        networkTier: STANDARD\n"
     }
   }
 }
